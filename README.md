@@ -1,14 +1,14 @@
-# Herdr Composer
+# Herdr Rich Input
 
 A compact composer for agent panes in Herdr App. It adds per-session drafts, screenshot previews, and file attachments to a separate copy of the Herdr T3 layout.
 
-![Herdr Composer demo](preview.png)
+![Herdr Rich Input demo](preview.png)
 
 ## Install on macOS
 
 Install [Herdr App](https://herdr.dev/), Herdr Core (`hc`), [Herdr T3](https://github.com/JinJieBeWater/herdr-t3), Python 3.9 or later, and the Apple Command Line Tools (`xcrun swiftc`). Initial validation used Herdr App 0.1.18 and Herdr Core 0.1.22.
 
-Clone this repository and run `python3 install.py`. The installer checks the mod and creates a separate **herdr-t3-composer** layout. It copies the T3 layout-scoped shortcuts if a Composer section does not exist. It leaves your current layout selected. Open Herdr's layout picker and select **herdr-t3-composer** when ready.
+Clone this repository and run `python3 install.py`. The installer checks the mod and creates a separate **herdr-t3-rich-input** layout. It copies the T3 layout-scoped shortcuts if a Rich Input section does not exist. It leaves your current layout selected. Open Herdr's layout picker and select **herdr-t3-rich-input** when ready.
 
 For development, run `python3 install.py --update` to refresh the installed mod from this checkout. Use `--app-home /path/to/test-config` for a separate configuration directory. The [pane header example](examples/t3-pane-header.json) shows the layout integration.
 

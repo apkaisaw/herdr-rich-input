@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install Herdr Composer alongside an existing Herdr T3 layout."""
+"""Install Herdr Rich Input alongside an existing Herdr T3 layout."""
 import argparse
 import json
 import os
@@ -10,9 +10,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MOD = "herdr-composer"
+MOD = "herdr-rich-input"
 SOURCE_LAYOUT = "herdr-t3"
-LAYOUT = "herdr-t3-composer"
+LAYOUT = "herdr-t3-rich-input"
 
 
 def objects(node):
@@ -54,7 +54,7 @@ def install(home, update):
             node.get("mod") == MOD for node in objects(load(target))
         )
         if not update or not managed:
-            raise ValueError(f"{LAYOUT} or {MOD} already exists. Use --update for an existing Composer installation.")
+            raise ValueError(f"{LAYOUT} or {MOD} already exists. Use --update for an existing Rich Input installation.")
 
     original = load(source)
     frames = [
@@ -69,7 +69,7 @@ def install(home, update):
     app_version = subprocess.check_output(["herdr-app", "--version"], text=True).strip().split()[-1]
     original["cloned_from"] = {"name": SOURCE_LAYOUT, "version": app_version}
 
-    with tempfile.TemporaryDirectory(prefix="herdr-composer-") as temp:
+    with tempfile.TemporaryDirectory(prefix="herdr-rich-input-") as temp:
         staged = Path(temp) / MOD
         shutil.copytree(ROOT / "mods" / MOD, staged, ignore=shutil.ignore_patterns(
             "clipboard-image", "__pycache__", ".DS_Store",
@@ -102,7 +102,7 @@ def main():
         "HERDR_APP_HOME",
         Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "herdr-app",
     )))
-    parser.add_argument("--update", action="store_true", help="Refresh the mod files of an existing Composer installation.")
+    parser.add_argument("--update", action="store_true", help="Refresh the mod files of an existing Rich Input installation.")
     args = parser.parse_args()
     try:
         install(args.app_home.expanduser(), args.update)

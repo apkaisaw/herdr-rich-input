@@ -1,5 +1,5 @@
 {
-  "content": {"mod": "herdr-composer"},
+  "content": {"mod": "herdr-rich-input"},
   "reveal": "always",
   "height": 44,
   "position": "bottom"

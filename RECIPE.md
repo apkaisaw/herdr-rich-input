@@ -1,8 +1,8 @@
-# Herdr Composer
+# Herdr Rich Input
 
 A single-line agent input sits below every framed agent pane in a copy of Herdr T3. A divider separates it from the terminal. Draft text and attachment chips expand upward over their own terminal.
 
-![Herdr Composer](preview.png)
+![Herdr Rich Input](preview.png)
 
 ## What you see
 
@@ -14,4 +14,4 @@ Enter or Command+Enter submits the draft. Shift+Enter adds a line. Idle, done an
 
 ## Built from
 
-A 44 px bottom pane header references `mods/herdr-composer`. The mod uses GPUI and Herdr's file picker, overlays, terminal and pane state, and Core commands. A macOS Swift helper snapshots PNG or TIFF clipboard content. A Python helper stages and verifies larger attachments using Core. The picker and previews are local UI, and sending targets the terminal only after explicit submission. See [the installation steps](README.md#install-on-macos).
+A 44 px bottom pane header references `mods/herdr-rich-input`. The mod uses GPUI and Herdr's file picker, overlays, terminal and pane state, and Core commands. A macOS Swift helper snapshots PNG or TIFF clipboard content. A Python helper stages and verifies larger attachments using Core. The picker and previews are local UI, and sending targets the terminal only after explicit submission. See [the installation steps](README.md#install-on-macos).

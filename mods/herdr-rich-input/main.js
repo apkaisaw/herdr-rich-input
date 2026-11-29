@@ -9,11 +9,11 @@ const attachments = new Map();
 const adding = new Set();
 const sending = new Map();
 const attachmentRowHeight = 31;
-const imageDirectory = "data/herdr-composer";
-const uploadHelper = "mods/herdr-composer/upload-attachment.py";
-const clipboardHelper = "mods/herdr-composer/clipboard-image";
-const composerContext = "HerdrComposerInput";
-const submitAction = "herdr_composer_submit";
+const imageDirectory = "data/herdr-rich-input";
+const uploadHelper = "mods/herdr-rich-input/upload-attachment.py";
+const clipboardHelper = "mods/herdr-rich-input/clipboard-image";
+const composerContext = "HerdrRichInput";
+const submitAction = "herdr_rich_input_submit";
 const nameOf = (path) => path.split("/").at(-1);
 const validPath = (path) => typeof path === "string" && path.startsWith("/") && !/\p{Cc}/u.test(path);
 const canSend = (target) => ["idle", "done", "working"].includes(target?.status);
@@ -35,7 +35,7 @@ function sendIndicator(state, t) {
   return div().id("chat-send-progress").flex().flex_none().items_center().gap(4).px(4).h(21)
     .text_size(11).text_color(t.dim).whitespace_nowrap()
     .tooltip(state.file ? `${label} · ${state.file}` : label)
-    .child(svg("mods/herdr-composer/icons/loader-circle.svg").size(11).flex_none().text_color(t.dim).spin(900))
+    .child(svg("mods/herdr-rich-input/icons/loader-circle.svg").size(11).flex_none().text_color(t.dim).spin(900))
     .child(label);
 }
 
@@ -60,7 +60,7 @@ function showImage(item, items) {
   const previewImages = items.filter((entry) => entry.preview)
     .map((entry) => ({ path: entry.preview, label: entry.label }));
   openOverlay({
-    mod: "herdr-composer",
+    mod: "herdr-rich-input",
     kind: "dialog",
     width: 0.78,
     height: 0.78,
@@ -87,7 +87,7 @@ export default class PaneChat extends View {
     const viewProps = props();
     if (Array.isArray(viewProps?.previewImages)) {
       this.previewImages = viewProps.previewImages.filter((item) =>
-        /^data\/herdr-composer\/screenshot-[a-f0-9-]{36}-preview\.png$/.test(item?.path));
+        /^data\/herdr-rich-input\/screenshot-[a-f0-9-]{36}-preview\.png$/.test(item?.path));
       this.previewIndex = Math.max(0, this.previewImages.findIndex((item) => item.path === viewProps.selectedPath));
       this.previewFocus = cx.focus_handle();
       this.previewFocus.focus();

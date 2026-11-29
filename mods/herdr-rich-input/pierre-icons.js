@@ -24,7 +24,7 @@ export function pierreAttachmentStyle(t, path) {
   const token = file.replace(/^(file-tree-builtin-|t3-file-icon-)/, "");
   const color = t[COLOR[token]] ?? t.dim;
   return {
-    icon: svg(`mods/herdr-composer/icons/${file}.svg`).size(12).flex_none().text_color(color),
+    icon: svg(`mods/herdr-rich-input/icons/${file}.svg`).size(12).flex_none().text_color(color),
     color,
   };
 }
