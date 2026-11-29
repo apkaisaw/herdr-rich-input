@@ -9,4 +9,3 @@ Herdr Rich Input is licensed under Apache-2.0 (see [LICENSE](LICENSE)). It inclu
   - `install.py --attach-t3` edits your installed T3 layout. This repository does not ship T3's layout. It ships only a pane-header definition ([example](examples/t3-pane-header.json)).
 - **[T3 Code](https://github.com/pingdotgg/t3code)** by T3 Tools Inc., MIT ([license](licenses/LICENSE-t3code)). T3 Code is a different project from Herdr T3. Some file-icon shapes come from it, through Herdr T3.
 - **[@pierre/trees](https://github.com/pierrecomputer/trees)** by Pierre Computer Company, Apache-2.0 ([license](licenses/LICENSE-pierre), [notice](licenses/NOTICE)). Some file-icon shapes come from it, through Herdr T3.
-- **[Lucide](https://lucide.dev)**, ISC ([license](licenses/LICENSE-lucide)). This covers the loading icon.

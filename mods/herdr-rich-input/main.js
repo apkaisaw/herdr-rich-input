@@ -1,4 +1,4 @@
-import { View, div, image, svg } from "gpui-kit";
+import { View, div, image } from "gpui-kit";
 import { Textarea, TextareaState } from "gpui-base";
 import { appHome, checking, closeOverlay, exec, hc, notify, openOverlay, panes, pickFiles, props, settings, terminals, theme } from "herdr";
 import { pierreAttachmentStyle } from "./pierre-icons.js";
@@ -29,15 +29,6 @@ function renderAttachmentLabel(item, t) {
     .child(div().mr(4).flex_none().child(icon))
     .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(stem))
     .when(Boolean(suffix), (el) => el.child(div().flex_none().whitespace_nowrap().text_color(color).child(suffix)));
-}
-
-function sendIndicator(state, t) {
-  const label = state.total ? strings.uploading(state.current, state.total) : state.label;
-  return div().id("chat-send-progress").flex().flex_none().items_center().gap(4).px(4).h(21)
-    .text_size(11).text_color(t.dim).whitespace_nowrap()
-    .tooltip(state.file ? `${label} · ${state.file}` : label)
-    .child(svg("mods/herdr-rich-input/icons/loader-circle.svg").size(11).flex_none().text_color(t.dim).spin(900))
-    .child(label);
 }
 
 function recipient(pane) {
@@ -194,10 +185,7 @@ export default class PaneChat extends View {
 
     if (text) drafts.set(key, text);
     const total = items.filter((item) => !item.destination && (item.preview || address.includes("/"))).length;
-    const progress = total
-      ? { total, current: 1, file: null }
-      : { label: items.length ? strings.preparing : strings.sending };
-    sending.set(key, progress);
+    sending.set(key, { label: items.length ? strings.preparing : strings.sending });
     cx.notify();
     cx.spawn(async (cx) => {
       let submissionStarted = false;
@@ -207,8 +195,7 @@ export default class PaneChat extends View {
         let uploadIndex = 0;
         for (const item of items) {
           if (!item.destination && (item.preview || address.includes("/"))) {
-            progress.current = ++uploadIndex;
-            progress.file = item.label;
+            sending.set(key, { label: strings.uploading(++uploadIndex, total), file: item.label });
             cx.notify();
             failure = strings.transferFailed(item.label);
             const result = await exec("python3", [`${appHome()}/${uploadHelper}`, address, item.path], { timeout: 600000 });
@@ -267,7 +254,7 @@ export default class PaneChat extends View {
     });
   }
 
-  attachmentStrip(items, target, progress, t) {
+  attachmentStrip(items, target, sendingMessage, t) {
     const labels = div().id(`chat-attachments-${target.key}`).flex_1().min_w_0().overflow_x_scroll()
       .flex().items_center().gap(5)
       .children(items.map((item) =>
@@ -282,10 +269,9 @@ export default class PaneChat extends View {
           .child(div().id(`chat-remove-${item.path}`).size(18).flex_none().flex().items_center().justify_center()
             .rounded(4).text_size(13).text_color(t.dim).role("button")
             .accessibility_label(strings.remove(item.label)).child("×")
-            .when(!progress, (el) => el.cursor_pointer().on_click((_ev, cx) => this.removeAttachment(target.key, item, cx))))));
+            .when(!sendingMessage, (el) => el.cursor_pointer().on_click((_ev, cx) => this.removeAttachment(target.key, item, cx))))));
     return div().w_full().h(attachmentRowHeight).flex().items_center().gap(6).px(5).pt(4)
-      .child(labels)
-      .when(Boolean(progress), (el) => el.child(sendIndicator(progress, t)));
+      .child(labels);
   }
 
   stepPreview(direction, cx) {
@@ -340,10 +326,12 @@ export default class PaneChat extends View {
     const id = pane.pane;
     const progress = sending.get(target.key);
     const pending = adding.has(target.key);
+    const label = progress?.label ?? (pending ? strings.choosingFiles : strings.addAttachment);
+    const tooltip = progress?.file ? `${label} · ${progress.file}` : label;
     const items = attachments.get(target.key) ?? [];
     const { font_family: font = "JetBrains Mono", font_size: size = 14 } = settings();
 
-    const showAttachmentRow = items.length > 0 || Boolean(progress);
+    const showAttachmentRow = items.length > 0;
     const maxHeight = 244 - (showAttachmentRow ? attachmentRowHeight : 0);
 
     // The fixed footer reserves one line. The editor grows upward
@@ -355,14 +343,20 @@ export default class PaneChat extends View {
       })
       .child(div().absolute().left(6).right(6).bottom(4).flex().flex_col().overflow_hidden()
         .border_t_1().border_color(t.border).bg(t.background)
-        .when(showAttachmentRow, (el) => el.child(this.attachmentStrip(items, target, progress, t)))
+        .when(showAttachmentRow, (el) => el.child(this.attachmentStrip(items, target, Boolean(progress), t)))
         .child(div().relative().w_full().max_h(maxHeight)
-          .child(Textarea.new(this.input).w_full().min_h(34).max_h(maxHeight).pl(34).pr(8).py(6)
+          // Offset the native textarea's baseline without changing its total padding.
+          .child(Textarea.new(this.input).w_full().min_h(34).max_h(maxHeight).pl(34).pr(8).pt(9).pb(3)
             .font_family(font).text_size(size).bg(t.background).text_color(t.foreground))
-          .child(div().id(`chat-add-${id}`).absolute().left(5).bottom(5).size(23)
+          .child(div().id(`chat-add-${id}`).absolute().left(5).bottom(4).size(23)
             .flex().items_center().justify_center().rounded(5).text_size(17)
-            .role("button").accessibility_label(strings.addAttachment).tooltip(pending ? strings.choosingFiles : strings.addAttachment)
-            .text_color(progress ? t.dim : t.foreground).child("+")
-            .when(!progress && !pending, (el) => el.cursor_pointer().on_click((_event, cx) => this.addAttachments(cx))))));
+            .accessibility_label(label).tooltip(tooltip)
+            .when(Boolean(progress), (el) => el.role("status").child(div().id("chat-send-dots")
+              .flex().items_center().gap(2)
+              .loop("opacity", { from: 0.55, to: 1, period: 1200 })
+              .children([0, 1, 2].map(() => div().size(4).rounded_full().bg(t.foreground)))))
+            .when(!progress, (el) => el.text_color(pending ? t.dim : t.foreground).child("+"))
+            .when(!progress && !pending, (el) => el.role("button")
+              .cursor_pointer().on_click((_event, cx) => this.addAttachments(cx))))));
   }
 }
