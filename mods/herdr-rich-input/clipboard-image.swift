@@ -40,6 +40,10 @@ func captureImage(from clipboard: NSPasteboard, in directory: URL) throws -> Str
 }
 
 guard CommandLine.arguments.count == 2 else { exit(2) }
+if CommandLine.arguments[1] == "--language" {
+    print(Locale.preferredLanguages.first ?? "en")
+    exit(0)
+}
 
 do {
     let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)

@@ -30,6 +30,8 @@ python3 install.py --update # subsequent mod updates
 
 Both commands touch only the mod. They work before T3 is installed and leave layout files, shortcuts and the current layout selection alone.
 
+Rich Input supports English and Simplified Chinese. By default, installation follows the primary macOS language and falls back to English. To switch an existing installation, use `python3 install.py --update --language en` or `--language zh`. Use `--language auto` to follow macOS again. Updates keep your chosen language unless you pass a new one.
+
 To use Rich Input with the installed **herdr-t3** layout, run `python3 install.py --attach-t3` once. This backs up the layout and puts Rich Input in its only pane-header slot, at the bottom of each agent pane. T3's former top pane header and its controls give up that slot. All other layout blocks and shortcuts are preserved. If a T3 update replaces the attachment, rerun `--attach-t3`. To restore the top pane header, restore the backup path printed by the command.
 
 Select **herdr-t3** in Herdr's layout picker if you are using a different layout. The input appears in panes that report an agent status.

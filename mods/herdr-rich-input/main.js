@@ -2,6 +2,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { Textarea, TextareaState } from "gpui-base";
 import { appHome, checking, closeOverlay, exec, hc, notify, openOverlay, panes, pickFiles, props, settings, terminals, theme } from "herdr";
 import { pierreAttachmentStyle } from "./pierre-icons.js";
+import { strings } from "./strings.js";
 
 // Pane views can remount when tabs or splits change. Keep drafts across mounts.
 const drafts = new Map();
@@ -31,7 +32,7 @@ function renderAttachmentLabel(item, t) {
 }
 
 function sendIndicator(state, t) {
-  const label = state.total ? `上传 ${state.current}/${state.total}` : state.label;
+  const label = state.total ? strings.uploading(state.current, state.total) : state.label;
   return div().id("chat-send-progress").flex().flex_none().items_center().gap(4).px(4).h(21)
     .text_size(11).text_color(t.dim).whitespace_nowrap()
     .tooltip(state.file ? `${label} · ${state.file}` : label)
@@ -70,7 +71,7 @@ function showImage(item, items) {
 
 function previewArrow(direction, enabled, t, onClick) {
   const previous = direction === -1;
-  const label = previous ? "上一张" : "下一张";
+  const label = previous ? strings.previousImage : strings.nextImage;
   return div().id(previous ? "chat-preview-previous" : "chat-preview-next")
     .size(32).flex_none().flex().items_center().justify_center().rounded(6)
     .text_size(23).text_color(enabled ? t.foreground : t.dim)
@@ -93,7 +94,7 @@ export default class PaneChat extends View {
       this.previewFocus.focus();
       return;
     }
-    this.input = TextareaState.new({ placeholder: "Message…", rows: 1 });
+    this.input = TextareaState.new({ placeholder: strings.message, rows: 1 });
     this.input.set_auto_grow(1, 12);
     cx.bind_keys(["enter", "cmd-enter"].map((keystroke) => ({
       keystroke,
@@ -138,23 +139,23 @@ export default class PaneChat extends View {
         if (fromClipboard) {
           const root = appHome();
           const result = await exec(`${root}/${clipboardHelper}`, [`${root}/${imageDirectory}`]);
-          if (result.code !== 0) throw new Error("Couldn’t read the clipboard image.");
+          if (result.code !== 0) throw new Error(strings.clipboardFailed);
           const stem = result.stdout.trim();
           if (!stem) return;
-          if (!/^screenshot-[a-f0-9-]{36}$/.test(stem)) throw new Error("Couldn’t read the clipboard image.");
+          if (!/^screenshot-[a-f0-9-]{36}$/.test(stem)) throw new Error(strings.clipboardFailed);
           const imageNumber = 1 + Math.max(0, ...(attachments.get(key) ?? []).map((item) => item.imageNumber ?? 0));
           items = [{
             imageNumber,
             path: `${root}/${imageDirectory}/${stem}.png`,
             preview: `${imageDirectory}/${stem}-preview.png`,
-            label: `图片 ${imageNumber}`,
+            label: strings.imageNumber(imageNumber),
           }];
         } else {
-          const paths = await pickFiles({ prompt: "Attach", multiple: true });
+          const paths = await pickFiles({ prompt: strings.attach, multiple: true });
           if (!paths) return;
           items = paths.filter(validPath).map((path) => ({ path, label: nameOf(path) }));
           if (items.length !== paths.length) {
-            notify({ title: "Some files couldn’t be attached", body: "Their paths contain unsupported characters.", level: "error" });
+            notify({ title: strings.invalidFiles, body: strings.unsupportedPath, level: "error" });
           }
         }
         const previous = attachments.get(key) ?? [];
@@ -164,7 +165,8 @@ export default class PaneChat extends View {
         }
         if (unique.size) attachments.set(key, [...unique.values()]);
       } catch (error) {
-        notify({ title: "Couldn’t add attachment", body: String(error.message ?? error), level: "error" });
+        const body = error?.message === strings.clipboardFailed ? strings.clipboardFailed : strings.addFailedBody;
+        notify({ title: strings.addFailed, body, level: "error" });
       } finally {
         adding.delete(key);
         cx.notify();
@@ -194,11 +196,12 @@ export default class PaneChat extends View {
     const total = items.filter((item) => !item.destination && (item.preview || address.includes("/"))).length;
     const progress = total
       ? { total, current: 1, file: null }
-      : { label: items.length ? "准备附件" : "发送中" };
+      : { label: items.length ? strings.preparing : strings.sending };
     sending.set(key, progress);
     cx.notify();
     cx.spawn(async (cx) => {
       let submissionStarted = false;
+      let failure = "";
       try {
         const references = [];
         let uploadIndex = 0;
@@ -207,39 +210,42 @@ export default class PaneChat extends View {
             progress.current = ++uploadIndex;
             progress.file = item.label;
             cx.notify();
+            failure = strings.transferFailed(item.label);
             const result = await exec("python3", [`${appHome()}/${uploadHelper}`, address, item.path], { timeout: 600000 });
             const path = result.code === 0 ? JSON.parse(result.stdout)?.path : null;
             if (!validPath(path)) {
-              const reason = result.stderr.trim();
-              throw new Error(reason ? `Couldn’t transfer ${item.label}. ${reason}` : `Couldn’t transfer ${item.label}.`);
+              if (result.code === 3) failure = strings.overLimit(item.label);
+              throw new Error(failure);
             }
             item.destination = path;
           } else if (!item.destination) {
+            failure = strings.readFailed(item.label);
             const result = await exec("/bin/test", ["-f", item.path, "-a", "-r", item.path]);
-            if (result.code !== 0) throw new Error(`Couldn’t read ${item.label}.`);
+            if (result.code !== 0) throw new Error(failure);
           }
           const path = item.destination ?? item.path;
           const reference = JSON.stringify(path);
           references.push(!item.preview && nameOf(path) !== item.label
-            ? `- ${JSON.stringify(item.label)}（路径 ${reference}）`
+            ? `- ${strings.attachmentPath(JSON.stringify(item.label), reference)}`
             : `- ${reference}`);
         }
 
         // One submission, with file references on the recipient's machine.
         // hc send takes text; the CLI agent reads the files from these paths.
         const attachmentText = references.length
-          ? "Attachments (read these files for this message):\n" + references.join("\n")
+          ? `${strings.attachmentHeading}\n${references.join("\n")}`
           : "";
         const message = [text, attachmentText].filter((part) => part.trim()).join("\n\n");
         const live = currentTarget();
         if (live?.key !== key || !canSend(live)) {
-          throw new Error("The recipient changed or is waiting for input.");
+          failure = strings.recipientChanged;
+          throw new Error(failure);
         }
-        sending.set(key, { label: "发送中" });
+        sending.set(key, { label: strings.sending });
         cx.notify();
         submissionStarted = true;
         const result = await hc(["send", "--json", "--", address, message]);
-        if (result.code !== 0) throw new Error("Delivery could not be confirmed");
+        if (result.code !== 0) throw new Error(strings.checkTerminal);
         if (drafts.get(key) === text) {
           drafts.delete(key);
           if (this.target?.key === key && this.input.value() === text) this.input.set_value("");
@@ -248,11 +254,10 @@ export default class PaneChat extends View {
         for (const item of items) {
           if (item.preview) await removeImages(item).catch(() => {});
         }
-      } catch (error) {
+      } catch {
         notify({
-          title: submissionStarted ? `Couldn’t confirm delivery to ${name}` : `Couldn’t send to ${name}`,
-          body: submissionStarted ? "Your draft is kept. Check the terminal before retrying."
-            : `${error.message ?? error} Your draft is kept.`,
+          title: submissionStarted ? strings.deliveryFailed(name) : strings.sendFailed(name),
+          body: submissionStarted ? strings.checkTerminal : [failure, strings.draftKept].filter(Boolean).join(" "),
           level: "error",
         });
       } finally {
@@ -272,11 +277,11 @@ export default class PaneChat extends View {
             .text_size(11).child(renderAttachmentLabel(item, t))
             .when(!item.preview, (el) => el.tooltip(item.path))
             .when(Boolean(item.preview), (el) => el.cursor_pointer().role("button")
-              .accessibility_label(`预览${item.label}`).tooltip(`预览${item.label}`)
+              .accessibility_label(strings.preview(item.label)).tooltip(strings.preview(item.label))
               .on_click((_ev, cx) => { cx.stop_propagation(); showImage(item, items); })))
           .child(div().id(`chat-remove-${item.path}`).size(18).flex_none().flex().items_center().justify_center()
             .rounded(4).text_size(13).text_color(t.dim).role("button")
-            .accessibility_label(`移除${item.label}`).child("×")
+            .accessibility_label(strings.remove(item.label)).child("×")
             .when(!progress, (el) => el.cursor_pointer().on_click((_ev, cx) => this.removeAttachment(target.key, item, cx))))));
     return div().w_full().h(attachmentRowHeight).flex().items_center().gap(6).px(5).pt(4)
       .child(labels)
@@ -305,11 +310,11 @@ export default class PaneChat extends View {
       })
       .child(div().h(24).flex_none().flex().items_center().justify_between()
         .child(div().flex().items_center().gap(8)
-          .child(div().text_size(13).text_color(t.foreground).child(current?.label ?? "图片"))
+          .child(div().text_size(13).text_color(t.foreground).child(current?.label ?? strings.image))
           .when(count > 1, (el) => el.child(div().text_size(12).text_color(t.dim).child(`${index + 1} / ${count}`))))
         .child(div().id("chat-preview-close").size(24).flex().items_center().justify_center()
           .rounded(4).text_size(18).text_color(t.foreground).cursor_pointer()
-          .role("button").accessibility_label("关闭预览").child("×")
+          .role("button").accessibility_label(strings.closePreview).child("×")
           .on_click(() => closeOverlay(overlay))))
       .child(div().flex_1().min_h_0().w_full().flex().items_center().gap(8).overflow_hidden()
         .when(count > 1, (el) => el.child(previewArrow(-1, index > 0, t, (_ev, cx) => this.stepPreview(-1, cx))))
@@ -356,7 +361,7 @@ export default class PaneChat extends View {
             .font_family(font).text_size(size).bg(t.background).text_color(t.foreground))
           .child(div().id(`chat-add-${id}`).absolute().left(5).bottom(5).size(23)
             .flex().items_center().justify_center().rounded(5).text_size(17)
-            .role("button").accessibility_label("添加附件").tooltip(pending ? "选择附件中" : "添加附件")
+            .role("button").accessibility_label(strings.addAttachment).tooltip(pending ? strings.choosingFiles : strings.addAttachment)
             .text_color(progress ? t.dim : t.foreground).child("+")
             .when(!progress && !pending, (el) => el.cursor_pointer().on_click((_event, cx) => this.addAttachments(cx))))));
   }

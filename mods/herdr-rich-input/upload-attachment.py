@@ -15,6 +15,11 @@ MAX_BYTES = 100 * MIB
 PUT_BYTES = 8 * MIB
 HC = shutil.which("hc") or str(Path.home() / ".local/bin/hc")
 
+
+class AttachmentTooLarge(ValueError):
+    pass
+
+
 # Use the directory allocated by hc put so the result follows the terminal's
 # normal attachment lifetime. Publish only the complete, verified file.
 ASSEMBLE = """
@@ -91,7 +96,7 @@ def upload(address, path):
         if not stat.S_ISREG(info.st_mode):
             raise ValueError("Select a regular file")
         if info.st_size > MAX_BYTES:
-            raise ValueError("Single-file limit is 100 MiB")
+            raise AttachmentTooLarge("Single-file limit is 100 MiB")
         if info.st_size <= PUT_BYTES:
             return put(address, path)
 
@@ -126,6 +131,9 @@ def upload(address, path):
 if __name__ == "__main__":
     try:
         print(json.dumps({"path": upload(sys.argv[1], Path(sys.argv[2]))}))
+    except AttachmentTooLarge as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(3)
     except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
         print(str(error), file=sys.stderr)
         sys.exit(1)
