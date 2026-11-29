@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-A multiline input for Herdr T3 agent panes, with editable drafts, screenshot previews, and file attachments for local and remote sessions.
+A multiline input for agent panes in the [Herdr T3](https://github.com/JinJieBeWater/herdr-t3) layout of [Herdr App](https://herdr.dev/). You can edit drafts, preview screenshots and attach files for local and remote sessions. **This release supports macOS and the Herdr T3 layout only.** Remote machines just need Herdr Core.
 
 ![A multiline draft with a trace archive, a Word document, and two screenshot attachments in Herdr T3](preview.png)
 
@@ -21,35 +21,75 @@ Paste a screenshot and click its attachment chip to see it at a larger size. Use
 
 ## Install on macOS with Herdr T3
 
-Install [Herdr App](https://herdr.dev/), Herdr Core (`hc`), [Herdr T3](https://github.com/JinJieBeWater/herdr-t3), Python 3.9 or later, and the Apple Command Line Tools (`xcrun swiftc`). Initial validation used Herdr App 0.1.18 and Herdr Core 0.1.22.
+### Prerequisites
 
-Clone this repository and run the installer from the repository root. If you found the mod through Herdr Gallery, use the same installer. It compiles the Swift clipboard helper and checks the mod before copying it into your Herdr configuration. Copying only the mod directory leaves image paste without its helper.
+You need the following:
+
+- [Herdr App](https://herdr.dev/), with its `herdr-app` command on PATH
+- Herdr Core (`hc`)
+- the [Herdr T3](https://github.com/JinJieBeWater/herdr-t3) layout
+- Python 3.9 or later
+- Apple's command-line developer tools (`xcrun swiftc`)
+
+Initial validation used Herdr App 0.1.18 and Herdr Core 0.1.22.
+
+### Install the mod
 
 ```sh
-python3 install.py          # first install
-python3 install.py --update # subsequent mod updates
+git clone https://github.com/apkaisaw/herdr-rich-input.git
+cd herdr-rich-input
+python3 install.py
 ```
 
-Both commands touch only the mod. They work before T3 is installed and leave layout files, shortcuts and the current layout selection alone.
+The installer compiles the Swift clipboard helper, checks the mod with `herdr-app check`, and copies it to `~/.config/herdr-app/mods/herdr-rich-input`. It does not touch layouts, shortcuts or your current layout selection. Copying only the mod folder leaves image paste without its helper. If you found the mod through Herdr Gallery, use the same steps.
 
-Rich Input supports English and Simplified Chinese. By default, installation follows the primary macOS language and falls back to English. To switch an existing installation, use `python3 install.py --update --language en` or `--language zh`. Use `--language auto` to follow macOS again. Updates keep your chosen language unless you pass a new one.
+### Attach it to Herdr T3
 
-To use Rich Input with the installed **herdr-t3** layout, run `python3 install.py --attach-t3` once. This backs up the layout and puts Rich Input in its only pane-header slot, at the bottom of each agent pane. T3's former top pane header and its controls give up that slot. All other layout blocks and shortcuts are preserved. If a T3 update replaces the attachment, rerun `--attach-t3`. To restore the top pane header, restore the backup path printed by the command.
+```sh
+python3 install.py --attach-t3
+```
 
-Select **herdr-t3** in Herdr's layout picker if you are using a different layout. The input appears in panes that report an agent status.
+Herdr gives each pane one header slot. T3 uses it for the bar at the top of each pane. **Attaching moves that slot to Rich Input, so T3's top pane header goes away.** That header holds the program icon, the agent name, the folder, the sub-agents button, and the split, zoom and close buttons. The rest of the layout and your shortcuts stay as they are. The input appears in panes that report an agent status. If another layout is active, select **herdr-t3** in Herdr's layout picker.
 
-Use `--app-home /path/to/test-config` for a separate configuration directory. For a customized layout, the [pane header example](examples/t3-pane-header.json) shows the manual integration.
+Each Herdr T3 update rebuilds its layout and drops the attachment. Run `python3 install.py --attach-t3` again after you update T3.
 
-The shipped Herdr layout uses its only pane header slot for the top status and controls. This initial version supports T3. A standalone integration for the shipped layout needs a way to retain its top controls alongside the composer.
+### Update, detach and uninstall
+
+```sh
+git pull && python3 install.py --update # update the mod; layouts are untouched
+python3 install.py --detach-t3          # bring back T3's top pane header
+python3 install.py --uninstall          # detach, then remove the mod and its draft images
+```
+
+Every layout change first saves the previous `herdr-t3.json` under `~/.config/herdr-app/backups/herdr-rich-input-t3-*/`. Uninstalling keeps those backups.
+
+### Language and options
+
+Rich Input supports English and Simplified Chinese. By default, installation follows the primary macOS language and falls back to English.
+
+- To switch an existing installation, run `python3 install.py --update --language en` or `--language zh`.
+- To follow macOS again, use `--language auto`.
+- Updates keep your chosen language unless you pass a new one.
+
+To work on a separate configuration directory, pass `--app-home /path/to/test-config`. For a customized layout, the [pane header example](examples/t3-pane-header.json) shows the manual integration.
+
+Herdr's shipped layout uses its only pane header slot for the top status and controls. A standalone integration for it needs a way to keep those controls alongside the composer, so this release supports T3 only.
 
 ## Use
 
 - Enter sends, Shift+Enter inserts a newline. Command+Enter also sends.
 - Click **+** to choose files. Paste a PNG or TIFF screenshot to add an image chip. Click it to preview, or use its **×** to remove it.
-- File chips keep the extension visible. Multiple screenshots can be browsed with the arrow keys or the preview controls.
-- Local regular files are referenced in place. Screenshots and remote attachments are staged by Herdr Core. Uploads support regular files up to 100 MiB each, including archives and video. Larger uploads are chunked and checksum-verified before the prompt is submitted. Large files sent to remote Core require Python 3.9 or later there.
-- The input starts as one row and expands up over its own pane. Drafts stay in memory while the mod runs. Removing a screenshot or sending it successfully removes its local draft copies.
+- File chips keep the extension visible. You can browse multiple screenshots with the arrow keys or the preview controls.
+- **Local files and uploads:**
+  - Local regular files are referenced in place.
+  - Herdr Core stages screenshots and attachments for remote agents.
+  - Uploads accept regular files up to 100 MiB each, including archives and video.
+  - Files over 8 MiB are sent in chunks and checksum-verified before the prompt is submitted. Receiving them requires Python 3.9 or later on the remote machine.
+- The input starts as one row and expands up over its own pane.
+- Draft text stays in memory while the mod runs and is never written to disk. Removing a screenshot, or sending it successfully, removes its local draft copies.
 
-The mod reads clipboard images only when pasted into the input, reads files you select, and sends through your existing Herdr connection when you submit. It has no separate online service. Attachment paths are included in the prompt so the receiving agent can read them.
+The mod reads clipboard images only when you paste into the input, and reads only the files you select. It sends through your existing Herdr connection when you submit, and has no separate online service. Attachment paths, including local file paths, are included in the prompt so the receiving agent can read them.
+
+## License
 
 Apache-2.0. See [third-party notices](THIRD_PARTY_NOTICES.md).
