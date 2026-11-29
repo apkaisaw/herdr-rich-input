@@ -1,5 +1,7 @@
 # Herdr Rich Input
 
+[简体中文](README.zh-CN.md)
+
 A multiline input for Herdr T3 agent panes, with editable drafts, screenshot previews, and file attachments for local and remote sessions.
 
 ![A multiline draft with a trace archive, a Word document, and two screenshot attachments in Herdr T3](preview.png)
