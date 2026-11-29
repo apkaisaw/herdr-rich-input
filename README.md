@@ -1,8 +1,21 @@
 # Herdr Rich Input
 
-A compact composer for agent panes in Herdr App. It adds per-session drafts, screenshot previews, and file attachments to Herdr T3.
+A multiline input for Herdr T3 agent panes, with editable drafts, screenshot previews, and file attachments for local and remote sessions.
 
-![Herdr Rich Input demo](preview.png)
+![A multiline draft with a trace archive, a Word document, and two screenshot attachments in Herdr T3](preview.png)
+
+## Why I built it
+
+I liked [Warp's Rich Input](https://docs.warp.dev/agents/cli-agents/overview/) and wanted a similar editing experience in the Herdr T3 layout I use every day. Two parts of my workflow shaped the mod.
+
+- **Sending files to a remote Claude Code session.** When I work remotely, Claude Code runs on a server. A screenshot on my Mac used to need a separate transfer before Claude Code could read it. Now I can paste a screenshot or pick a file in the pane, check it, and send it with my prompt. Rich Input transfers the attachment over the existing Herdr connection and includes a path the remote agent can read.
+- **Reviewing long voice drafts.** I dictate prompts with tools like [Typeless](https://www.typeless.com/help/quickstart/dictate). When Claude Code collapses a long pasted input into a compact placeholder, it is hard to catch recognition errors. Rich Input keeps the draft visible and editable across multiple lines, so I can fix names, wording, and line breaks before pressing Enter.
+
+## Preview images before sending
+
+Paste a screenshot and click its attachment chip to see it at a larger size. Use the arrow keys or the on-screen arrows to move between images. The screenshots here show a simulated session with sample files.
+
+![Image preview in Herdr Rich Input showing the first of two attached screenshots](docs/image-preview.png)
 
 ## Install on macOS with Herdr T3
 
