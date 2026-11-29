@@ -78,6 +78,9 @@ Herdr's shipped layout uses its only pane header slot for the top status and con
 ## Use
 
 - Enter sends, Shift+Enter inserts a newline. Command+Enter also sends.
+- In Claude Code panes, an empty editor shows three shortcuts on the right. **/btw** prefills the command and a space. **/resume** and **/compact** send only that command.
+- Type `/` or a command prefix to browse 113 built-in commands and bundled skills from Claude Code 2.1.332. Scroll or use **↑/↓** to browse. **Tab**, **Enter**, or a click fills the selected command while the list is open. Press **Enter** again to send, or **Esc** to close the list.
+- When the draft has text or attachments, click **×** on the right to clear the text. Double-click it to remove attachments too.
 - Click **+** to choose files. Paste a PNG or TIFF screenshot to add an image chip. Click it to preview, or use its **×** to remove it.
 - File chips keep the extension visible. You can browse multiple screenshots with the arrow keys or the preview controls.
 - **Local files and uploads:**

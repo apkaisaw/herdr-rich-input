@@ -1,5 +1,5 @@
 import { View, div, image } from "gpui-kit";
-import { Textarea, TextareaState } from "gpui-base";
+import { ScrollHandle, Textarea, TextareaState } from "gpui-base";
 import { appHome, checking, closeOverlay, exec, hc, notify, openOverlay, panes, pickFiles, props, settings, terminals, theme } from "herdr";
 import { pierreAttachmentStyle } from "./pierre-icons.js";
 import { strings } from "./strings.js";
@@ -10,13 +10,47 @@ const attachments = new Map();
 const adding = new Set();
 const sending = new Map();
 const attachmentRowHeight = 31;
+const claudeShortcuts = ["/btw", "/resume", "/compact"];
+// Claude Code 2.1.332 command menu: built-ins, followed by bundled skills.
+const claudeCommands = `
+  /add-dir /advisor /artifacts /auto-mode-setup /autocompact /autofix-pr /background /branch /btw /bug
+  /cd /chrome /clear /color /compact /config /context /copy /design-login /diff /effort /exit /export
+  /fast /feedback /focus /fork /goal /help /hooks /ide /import /install-github-app /install-slack-app
+  /keybindings /list-agents /login /logout /mcp /memory /mobile /model /output-style /passes
+  /permissions /plan /plugin /powerup /privacy-settings /radio /rate-limit-options /recap /release-notes
+  /reload-plugins /reload-skills /remote-control /remote-env /rename /restart /resume /rewind /sandbox
+  /scroll-speed /skill-doctor /skills /status /stickers /subtask /tasks /teleport /terminal-setup
+  /theme /tui /ultrareview /upgrade /usage /usage-credits /voice /web-setup /workflows
+
+  /artifact-capabilities /artifact-diagramming /batch /claude-api /claude-approvals /claude-in-chrome
+  /code-review /dataviz /debug /deep-research /design /design-sync /doctor /fewer-permission-prompts
+  /init /insights /loop /plugin-authoring /run /run-skill-generator /schedule /security-review
+  /send-to-project /ship /simplify /slides /statusline /steward /team-onboarding /update-config
+  /verify /whiteboard /workflow-authoring
+`.trim().split(/\s+/).sort();
+const commonClaudeCommands = [...claudeShortcuts, "/rename", "/model", "/effort"];
+const defaultClaudeCompletions = [
+  ...commonClaudeCommands,
+  ...claudeCommands.filter((command) => !commonClaudeCommands.includes(command)),
+];
+const prefillArgumentCommands = new Set([
+  "/add-dir", "/batch", "/btw", "/cd", "/code-review", "/dataviz", "/debug", "/deep-research",
+  "/design", "/design-sync", "/feedback", "/goal", "/plan", "/rename",
+]);
+const completionRowHeight = 22;
+const visibleCompletionRows = 6;
 const editorPaddingTop = 9;
 const editorPaddingBottom = 3;
 const imageDirectory = "data/herdr-rich-input";
 const uploadHelper = "mods/herdr-rich-input/upload-attachment.py";
 const clipboardHelper = "mods/herdr-rich-input/clipboard-image";
 const composerContext = "HerdrRichInput";
+const completionContext = "HerdrRichInputCompletion";
 const submitAction = "herdr_rich_input_submit";
+const completeAction = "herdr_rich_input_complete";
+const nextCompletionAction = "herdr_rich_input_next_completion";
+const previousCompletionAction = "herdr_rich_input_previous_completion";
+const dismissCompletionAction = "herdr_rich_input_dismiss_completion";
 const nameOf = (path) => path.split("/").at(-1);
 const validPath = (path) => typeof path === "string" && path.startsWith("/") && !/\p{Cc}/u.test(path);
 const canSend = (target) => ["idle", "done", "working"].includes(target?.status);
@@ -89,16 +123,30 @@ export default class PaneChat extends View {
     }
     this.input = TextareaState.new({ placeholder: strings.message, rows: 1 });
     this.input.set_auto_grow(1, 12);
+    this.completionScroll = ScrollHandle.new();
     cx.bind_keys(["enter", "cmd-enter"].map((keystroke) => ({
       keystroke,
       action: submitAction,
       context: `${composerContext} > Input`,
     })));
+    cx.bind_keys([
+      ["tab", completeAction],
+      ["down", nextCompletionAction],
+      ["up", previousCompletionAction],
+      ["escape", dismissCompletionAction],
+    ].map(([keystroke, action]) => ({ keystroke, action, context: `${completionContext} > Input` })));
     this.syncQueued = false;
     this.target = null;
+    this.completionIndex = 0;
+    this.dismissedCompletion = null;
     this.input.on("change", (_event, cx) => {
+      const text = this.input.value();
+      this.beforeCompletionIndex = this.completionIndex;
+      this.beforeDismissedCompletion = this.dismissedCompletion;
+      this.completionIndex = 0;
+      if (text.startsWith("/")) this.completionScroll.scroll_to_item(0);
+      if (this.dismissedCompletion !== text) this.dismissedCompletion = null;
       if (this.target) {
-        const text = this.input.value();
         this.beforeEdit = drafts.get(this.target.key) ?? "";
         if (text) drafts.set(this.target.key, text);
         else drafts.delete(this.target.key);
@@ -133,10 +181,49 @@ export default class PaneChat extends View {
     if (start === end && text[start - 1] === "\n" && before !== undefined && before !== text &&
         before.length >= prefix.length + suffix.length &&
         before.startsWith(prefix) && before.endsWith(suffix)) {
+      const index = this.beforeCompletionIndex;
+      const dismissed = this.beforeDismissedCompletion;
       this.input.set_value(before);
+      this.completionIndex = index;
+      this.dismissedCompletion = dismissed;
       this.input.set_selected_range({ start: prefix.length, end: before.length - suffix.length });
     }
-    this.send(cx);
+    this.submit(cx);
+  }
+
+  commandCompletions() {
+    const text = this.input.value();
+    const key = this.target?.key;
+    if (currentPane()?.app !== "claude-code" || text === this.dismissedCompletion ||
+        !/^\/[a-z0-9-]*$/.test(text) || sending.has(key) || adding.has(key)) return [];
+    return text === "/" ? defaultClaudeCompletions : claudeCommands.filter((command) => command.startsWith(text));
+  }
+
+  completeCommand(command, cx) {
+    const text = command + (prefillArgumentCommands.has(command) ? " " : "");
+    this.input.set_value(text);
+    this.dismissedCompletion = text;
+    this.input.set_selected_range({ start: text.length, end: text.length });
+    this.input.focus();
+    cx.notify();
+  }
+
+  moveCompletion(cx, delta) {
+    const commands = this.commandCompletions();
+    if (!commands.length) return;
+    cx.stop_propagation();
+    this.completionIndex = (this.completionIndex + delta + commands.length) % commands.length;
+    this.completionScroll.scroll_to_item(this.completionIndex);
+    cx.notify();
+  }
+
+  submit(cx) {
+    const selected = this.commandCompletions()[this.completionIndex];
+    if (selected) {
+      this.completeCommand(selected, cx);
+    } else {
+      this.send(cx);
+    }
   }
 
   addAttachments(cx, fromClipboard = false) {
@@ -197,16 +284,49 @@ export default class PaneChat extends View {
     if (item.preview) cx.spawn(async () => { await removeImages(item).catch(() => {}); });
   }
 
-  send(cx) {
+  clearDraft(key, includeAttachments, cx) {
+    if (checking() || currentTarget()?.key !== key || this.target?.key !== key ||
+        sending.has(key) || adding.has(key)) return;
+    if (this.input.value()) this.input.set_value("");
+    if (includeAttachments) {
+      const items = attachments.get(key) ?? [];
+      attachments.delete(key);
+      const images = items.filter((item) => item.preview);
+      if (images.length) cx.spawn(async () => {
+        await Promise.allSettled(images.map(removeImages));
+      });
+    }
+    cx.notify();
+  }
+
+  chooseShortcut(command, cx) {
+    const pane = currentPane();
+    const target = recipient(pane);
+    if (checking() || pane?.app !== "claude-code" || !target || target.key !== this.target?.key ||
+        sending.has(target.key) || adding.has(target.key)) return;
+    if (command !== "/btw") {
+      this.send(cx, command);
+      return;
+    }
+
+    const prefix = "/btw ";
+    const draft = this.input.value();
+    if (!draft.startsWith(prefix)) this.input.set_value(prefix + draft);
+    this.input.set_selected_range({ start: prefix.length, end: prefix.length });
+    this.input.focus();
+  }
+
+  send(cx, command = null) {
     if (checking()) return;
     const target = currentTarget();
     if (!canSend(target) || target.key !== this.target?.key || sending.has(target.key) || adding.has(target.key)) return;
-    const text = this.input.value();
+    const fromDraft = command === null;
+    const text = command ?? this.input.value();
     const { key, address, name } = target;
-    const items = attachments.get(key) ?? [];
+    const items = fromDraft ? attachments.get(key) ?? [] : [];
     if (!text.trim() && !items.length) return;
 
-    if (text) drafts.set(key, text);
+    if (fromDraft && text) drafts.set(key, text);
     const total = items.filter((item) => !item.destination && (item.preview || address.includes("/"))).length;
     sending.set(key, { label: items.length ? strings.preparing : strings.sending });
     cx.notify();
@@ -256,11 +376,11 @@ export default class PaneChat extends View {
         submissionStarted = true;
         const result = await hc(["send", "--json", "--", address, message]);
         if (result.code !== 0) throw new Error(strings.checkTerminal);
-        if (drafts.get(key) === text) {
+        if (fromDraft && drafts.get(key) === text) {
           drafts.delete(key);
           if (this.target?.key === key && this.input.value() === text) this.input.set_value("");
         }
-        attachments.delete(key);
+        if (fromDraft) attachments.delete(key);
         for (const item of items) {
           if (item.preview) await removeImages(item).catch(() => {});
         }
@@ -275,6 +395,36 @@ export default class PaneChat extends View {
         cx.notify();
       }
     });
+  }
+
+  shortcutPlaceholders(id, target, hasAttachments, t) {
+    return div().id(`chat-shortcuts-${id}`).absolute().left(106).right(hasAttachments ? 32 : 5)
+      .bottom(4).h(23).overflow_x_scroll().flex().items_center()
+      .child(div().flex().flex_none().items_center().gap(3).ml_auto()
+        .children(claudeShortcuts.map((command) => {
+          const label = strings.shortcuts[command];
+          return div().id(`chat-shortcut-${id}-${command}`).h(21).flex_none().flex().items_center()
+            .px(4).rounded(4).text_size(11).text_color(t.dim)
+            .accessibility_label(`${command} · ${label}`).tooltip(label).child(command)
+            .when(command === "/btw" || canSend(target), (el) => el.role("button").cursor_pointer()
+              .hover((el) => el.bg(t.raised).text_color(t.foreground))
+              .on_click((_event, cx) => this.chooseShortcut(command, cx)));
+        })));
+  }
+
+  completionList(id, commands, t) {
+    const height = Math.min(commands.length, visibleCompletionRows) * completionRowHeight;
+    return div().w_full().pt(3).pb(3).pl(29).pr(5)
+      .child(div().id(`chat-completions-${id}`).w_full().h(height).overflow_y_scrollbar()
+        .track_scroll(this.completionScroll).flex().flex_col()
+        .children(commands.map((command, index) =>
+          div().id(`chat-completion-${id}-${command}`).h(completionRowHeight).flex_none()
+            .flex().items_center().px(5).rounded(4)
+            .text_size(12).text_color(t.foreground).role("button").cursor_pointer()
+            .accessibility_label(command).child(command)
+            .when(index === this.completionIndex, (el) => el.bg(t.raised))
+            .hover((el) => el.bg(t.raised))
+            .on_click((_event, cx) => this.completeCommand(command, cx)))));
   }
 
   attachmentStrip(items, target, sendingMessage, t) {
@@ -352,10 +502,15 @@ export default class PaneChat extends View {
     const label = progress?.label ?? (pending ? strings.choosingFiles : strings.addAttachment);
     const tooltip = progress?.file ? `${label} · ${progress.file}` : label;
     const items = attachments.get(target.key) ?? [];
+    const hasText = this.input.value().length > 0;
+    const hasAttachments = items.length > 0;
+    const busy = Boolean(progress) || pending;
+    const showPlaceholders = pane.app === "claude-code" && !hasText && !busy;
+    const showClear = hasText || hasAttachments;
+    const commands = this.commandCompletions();
     const { font_family: font = "JetBrains Mono", font_size: size = 14 } = settings();
 
-    const showAttachmentRow = items.length > 0;
-    const maxHeight = 244 - (showAttachmentRow ? attachmentRowHeight : 0);
+    const maxHeight = 244 - (hasAttachments ? attachmentRowHeight : 0);
     const lineHeight = Math.ceil(size * 1.6);
     const editorPadding = editorPaddingTop + editorPaddingBottom;
     const visibleRows = Math.max(1, Math.floor((maxHeight - editorPadding) / lineHeight));
@@ -363,17 +518,33 @@ export default class PaneChat extends View {
 
     // The fixed footer reserves one line. The editor grows upward
     // inside the pane, whose native frame clips any overflow.
-    return div().id(`chat-pane-${id}`).size_full().relative().key_context(composerContext)
+    const keyContext = commands.length ? `${composerContext} ${completionContext}` : composerContext;
+    return div().id(`chat-pane-${id}`).size_full().relative().key_context(keyContext)
       .on_action(submitAction, (_event, cx) => {
         cx.stop_propagation();
-        this.send(cx);
+        this.submit(cx);
+      })
+      .on_action(completeAction, (_event, cx) => {
+        const selected = this.commandCompletions()[this.completionIndex];
+        if (!selected) return;
+        cx.stop_propagation();
+        this.completeCommand(selected, cx);
+      })
+      .on_action(nextCompletionAction, (_event, cx) => this.moveCompletion(cx, 1))
+      .on_action(previousCompletionAction, (_event, cx) => this.moveCompletion(cx, -1))
+      .on_action(dismissCompletionAction, (_event, cx) => {
+        if (!this.commandCompletions().length) return;
+        cx.stop_propagation();
+        this.dismissedCompletion = this.input.value();
+        cx.notify();
       })
       .child(div().absolute().left(6).right(6).bottom(0).pb(4).flex().flex_col().overflow_hidden()
         .border_t_1().border_color(t.border).bg(t.background)
-        .when(showAttachmentRow, (el) => el.child(this.attachmentStrip(items, target, Boolean(progress), t)))
+        .when(commands.length > 0, (el) => el.child(this.completionList(id, commands, t)))
+        .when(hasAttachments, (el) => el.child(this.attachmentStrip(items, target, Boolean(progress), t)))
         .child(div().relative().w_full().max_h(editorHeight).overflow_hidden()
           // Cap the viewport at a whole number of text rows.
-          .child(Textarea.new(this.input).w_full().min_h(34).max_h(editorHeight).pl(34).pr(8)
+          .child(Textarea.new(this.input).w_full().min_h(34).max_h(editorHeight).pl(34).pr(showClear ? 34 : 8)
             .pt(editorPaddingTop).pb(editorPaddingBottom).line_height(`${lineHeight}px`)
             .font_family(font).text_size(size).bg(t.background).text_color(t.foreground))
           .child(div().id(`chat-add-${id}`).absolute().left(5).bottom(4).size(23)
@@ -385,6 +556,13 @@ export default class PaneChat extends View {
               .children([0, 1, 2].map(() => div().size(4).rounded_full().bg(t.foreground)))))
             .when(!progress, (el) => el.text_color(pending ? t.dim : t.foreground).child("+"))
             .when(!progress && !pending, (el) => el.role("button")
-              .cursor_pointer().on_click((_event, cx) => this.addAttachments(cx))))));
+              .cursor_pointer().on_click((_event, cx) => this.addAttachments(cx))))
+          .when(showPlaceholders, (el) => el.child(this.shortcutPlaceholders(id, target, hasAttachments, t)))
+          .when(showClear, (el) => el.child(div().id(`chat-clear-${id}`).absolute().right(5).bottom(4).size(23)
+            .flex().items_center().justify_center().rounded(5).text_size(17)
+            .text_color(t.dim).accessibility_label(strings.clearDraft).tooltip(strings.clearDraft).child("×")
+            .when(!busy, (el) => el.role("button").cursor_pointer()
+              .hover((el) => el.bg(t.raised).text_color(t.foreground))
+              .on_click((event, cx) => this.clearDraft(target.key, event.click_count >= 2, cx)))))));
   }
 }

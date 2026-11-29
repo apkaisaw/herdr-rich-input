@@ -16,11 +16,14 @@ Everything uses the layout theme's tokens (`background`, `foreground`, `border`,
   - **Screenshots** are labelled `Image 1`, `Image 2`… with the image icon.
 - **Editor**, one row at first, growing upward to 12 rows.
   - Line height is `ceil(font size × 1.6)`. Padding is 9px top, 3px bottom, 34px left and 8px right. Minimum height is 34px.
-  - The editor and attachment row together stop at 244px. The editor shows only whole rows and scrolls beyond that.
+  - The editor and any attachment row share a 244px limit. The editor shows only whole rows and scrolls beyond that.
   - The placeholder is `Message…` (`输入消息…` in Chinese).
 - **+ button**, 23px square at the editor's bottom-left (5px from the left, 4px from the bottom), radius 5, **+** at 17px in `foreground`.
   - While the file picker or a paste is working, the **+** turns `dim`.
   - While sending, the **+** is replaced by three 4px `foreground` dots, 2px apart, pulsing in opacity between 0.55 and 1 every 1.2 s.
+- **Shortcut placeholders**, only in empty Claude Code editors, align right in the editor row and disappear when you type.
+- **Slash completion**, only in Claude Code panes. A scrollable list above the editor shows at most six rows at a time. It searches 113 built-ins and bundled skills from Claude Code 2.1.332.
+- **× button**, 23px square at the bottom-right, opposite **+**. It appears while the draft has text or attachments and is inactive while choosing attachments or sending.
 - **File icons.** Shapes come from T3's file-tree set (T3 Code and `@pierre/trees`), looked up by exact file name, then by extension (longest first), then a default.
   - `ansi1`: pdf, video, image, ruby, git, npm, angular, svelte, sass.
   - `ansi2`: spreadsheet, vue, excel, bash, node, python.
@@ -48,6 +51,9 @@ Everything uses the layout theme's tokens (`background`, `foreground`, `border`,
   - Each draft belongs to one agent: its terminal address, the terminal's identity (or creation time), and the pane's app.
   - Switching tabs, splitting or remounting the pane brings the draft back.
   - Drafts live in memory only. Reloading the mod or quitting Herdr loses them.
+- **Claude Code shortcuts.** `/btw` prefills the command and one space, then puts the caret just after that space. `/resume` and `/compact` send the command alone and preserve attachments.
+- **Slash completion.** Scroll or use Up and Down to browse. Tab, Enter, or a click fills the result while the list is open. A second Enter sends the completed draft. The mod appends a space for commands that typically need more input. Esc closes suggestions for the current input.
+- **Clear draft.** Click **×** to clear text. Double-click to also remove all attachments from the draft and clean up their local screenshot copies.
 - **+ / file picker.**
   - Clicking **+** opens Herdr's native picker with multiple selection.
   - Paths must be absolute and free of control characters. Others are dropped with an error toast ("Some files couldn't be attached").
