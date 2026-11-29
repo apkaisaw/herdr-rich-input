@@ -1,4 +1,4 @@
-// T3's original icon shapes; hue comes from this layout's theme, never a fixed light/dark palette.
+// Adapted from Herdr T3's shared/pierre-icons.js (Apache-2.0) for attachment chips. T3's original icon shapes; hue comes from this layout's theme, never a fixed light/dark palette.
 import { svg } from "gpui-kit";
 import { PIERRE_NAMES, PIERRE_EXTENSIONS } from "./pierre-icons-data.js";
 

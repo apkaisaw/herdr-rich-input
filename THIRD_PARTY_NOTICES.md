@@ -1,5 +1,12 @@
 # Third-party notices
 
-- The optional layout integration builds on the installed [Herdr T3](https://github.com/JinJieBeWater/herdr-t3), distributed under Apache-2.0. This repository ships a pane-header definition. Running `install.py --attach-t3` backs up the existing local T3 layout and replaces its pane header with Rich Input.
-- The file-icon lookup table and assets were imported from Herdr T3. The lookup combines icons from T3 Code (MIT) and `@pierre/trees` (Apache-2.0). See [T3 Code license](licenses/LICENSE-t3code), [Pierre license](licenses/LICENSE-pierre), and [upstream notices](licenses/NOTICE). The attachment renderer was adapted from T3's file-tree renderer, and the Word, PDF, slide, spreadsheet, and EPUB SVGs were modified to restore their strokes.
-- The loading icon is from Lucide (ISC). See [Lucide license](licenses/LICENSE-lucide).
+Herdr Rich Input is licensed under Apache-2.0 (see [LICENSE](LICENSE)). It includes or adapts the following work.
+
+- **[Herdr T3](https://github.com/JinJieBeWater/herdr-t3)** by JinJieBeWater, Apache-2.0 ([license](licenses/LICENSE-herdr-t3)).
+  - `mods/herdr-rich-input/pierre-icons-data.js` is T3's `shared/pierre-icons-data.js`. Only its header comment differs.
+  - `mods/herdr-rich-input/pierre-icons.js` and the attachment-chip renderer in `main.js` are adapted from T3's file-tree renderer.
+  - The icons in `mods/herdr-rich-input/icons/` come from T3. The Word, PDF, slide, spreadsheet and EPUB SVGs were modified to restore their strokes.
+  - `install.py --attach-t3` edits your installed T3 layout. This repository does not ship T3's layout. It ships only a pane-header definition ([example](examples/t3-pane-header.json)).
+- **[T3 Code](https://github.com/pingdotgg/t3code)** by T3 Tools Inc., MIT ([license](licenses/LICENSE-t3code)). T3 Code is a different project from Herdr T3. Some file-icon shapes come from it, through Herdr T3.
+- **[@pierre/trees](https://github.com/pierrecomputer/trees)** by Pierre Computer Company, Apache-2.0 ([license](licenses/LICENSE-pierre), [notice](licenses/NOTICE)). Some file-icon shapes come from it, through Herdr T3.
+- **[Lucide](https://lucide.dev)**, ISC ([license](licenses/LICENSE-lucide)). This covers the loading icon.
