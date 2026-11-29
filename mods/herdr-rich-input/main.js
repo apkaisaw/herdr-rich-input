@@ -10,6 +10,8 @@ const attachments = new Map();
 const adding = new Set();
 const sending = new Map();
 const attachmentRowHeight = 31;
+const editorPaddingTop = 9;
+const editorPaddingBottom = 3;
 const imageDirectory = "data/herdr-rich-input";
 const uploadHelper = "mods/herdr-rich-input/upload-attachment.py";
 const clipboardHelper = "mods/herdr-rich-input/clipboard-image";
@@ -97,10 +99,14 @@ export default class PaneChat extends View {
     this.input.on("change", (_event, cx) => {
       if (this.target) {
         const text = this.input.value();
+        this.beforeEdit = drafts.get(this.target.key) ?? "";
         if (text) drafts.set(this.target.key, text);
         else drafts.delete(this.target.key);
       }
       cx.notify();
+    });
+    this.input.on("submit", (event, cx) => {
+      if (!event.shift) this.submitFromTextarea(cx);
     });
     this.input.on("paste_other", (_event, cx) => this.addAttachments(cx, true));
     this.sync();
@@ -111,9 +117,26 @@ export default class PaneChat extends View {
     if (next?.key !== this.target?.key) {
       this.target = next;
       this.input.set_value(next ? drafts.get(next.key) ?? "" : "");
+      this.beforeEdit = undefined;
       return;
     }
     this.target = next;
+  }
+
+  submitFromTextarea(cx) {
+    // Native Enter can replace the selection with a newline before emitting submit.
+    const text = this.input.value();
+    const { start, end } = this.input.selected_range();
+    const prefix = text.slice(0, start - 1);
+    const suffix = text.slice(start);
+    const before = this.beforeEdit;
+    if (start === end && text[start - 1] === "\n" && before !== undefined && before !== text &&
+        before.length >= prefix.length + suffix.length &&
+        before.startsWith(prefix) && before.endsWith(suffix)) {
+      this.input.set_value(before);
+      this.input.set_selected_range({ start: prefix.length, end: before.length - suffix.length });
+    }
+    this.send(cx);
   }
 
   addAttachments(cx, fromClipboard = false) {
@@ -333,6 +356,10 @@ export default class PaneChat extends View {
 
     const showAttachmentRow = items.length > 0;
     const maxHeight = 244 - (showAttachmentRow ? attachmentRowHeight : 0);
+    const lineHeight = Math.ceil(size * 1.6);
+    const editorPadding = editorPaddingTop + editorPaddingBottom;
+    const visibleRows = Math.max(1, Math.floor((maxHeight - editorPadding) / lineHeight));
+    const editorHeight = visibleRows * lineHeight + editorPadding;
 
     // The fixed footer reserves one line. The editor grows upward
     // inside the pane, whose native frame clips any overflow.
@@ -341,12 +368,13 @@ export default class PaneChat extends View {
         cx.stop_propagation();
         this.send(cx);
       })
-      .child(div().absolute().left(6).right(6).bottom(4).flex().flex_col().overflow_hidden()
+      .child(div().absolute().left(6).right(6).bottom(0).pb(4).flex().flex_col().overflow_hidden()
         .border_t_1().border_color(t.border).bg(t.background)
         .when(showAttachmentRow, (el) => el.child(this.attachmentStrip(items, target, Boolean(progress), t)))
-        .child(div().relative().w_full().max_h(maxHeight)
-          // Offset the native textarea's baseline without changing its total padding.
-          .child(Textarea.new(this.input).w_full().min_h(34).max_h(maxHeight).pl(34).pr(8).pt(9).pb(3)
+        .child(div().relative().w_full().max_h(editorHeight).overflow_hidden()
+          // Cap the viewport at a whole number of text rows.
+          .child(Textarea.new(this.input).w_full().min_h(34).max_h(editorHeight).pl(34).pr(8)
+            .pt(editorPaddingTop).pb(editorPaddingBottom).line_height(`${lineHeight}px`)
             .font_family(font).text_size(size).bg(t.background).text_color(t.foreground))
           .child(div().id(`chat-add-${id}`).absolute().left(5).bottom(4).size(23)
             .flex().items_center().justify_center().rounded(5).text_size(17)
