@@ -2,7 +2,7 @@
 
 A single-line agent input sits below every framed agent pane in Herdr T3 with the mod attached. A divider separates it from the terminal. Draft text and attachment chips expand upward over their own terminal.
 
-![Herdr Rich Input](preview.png)
+![Herdr Rich Input in a Claude Code pane, with file chips, a draft and an image preview](docs/cover.png)
 
 ## Install from Herdr Gallery
 
