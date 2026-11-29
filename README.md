@@ -4,7 +4,7 @@
 
 A multiline input for agent panes in the [Herdr T3](https://github.com/JinJieBeWater/herdr-t3) layout of [Herdr App](https://herdr.dev/). You can edit drafts, preview screenshots and attach files for local and remote sessions. **This release supports macOS and the Herdr T3 layout only.** Remote machines just need Herdr Core.
 
-![A multiline draft with a trace archive, a Word document, and two screenshot attachments in Herdr T3](preview.png)
+![A multiline draft with a trace archive, a Word document, and two screenshot attachments in Herdr T3](docs/preview.png)
 
 ## Why I built it
 
