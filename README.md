@@ -1,6 +1,6 @@
 # Herdr Rich Input
 
-A compact composer for agent panes in Herdr App. It adds per-session drafts, screenshot previews, and file attachments to a separate copy of the Herdr T3 layout.
+A compact composer for agent panes in Herdr App. It adds per-session drafts, screenshot previews, and file attachments to Herdr T3.
 
 ![Herdr Rich Input demo](preview.png)
 
@@ -8,9 +8,18 @@ A compact composer for agent panes in Herdr App. It adds per-session drafts, scr
 
 Install [Herdr App](https://herdr.dev/), Herdr Core (`hc`), [Herdr T3](https://github.com/JinJieBeWater/herdr-t3), Python 3.9 or later, and the Apple Command Line Tools (`xcrun swiftc`). Initial validation used Herdr App 0.1.18 and Herdr Core 0.1.22.
 
-Clone this repository and run `python3 install.py`. The installer checks the mod and creates a separate **herdr-t3-rich-input** layout. It copies the T3 layout-scoped shortcuts if a Rich Input section does not exist. It leaves your current layout selected. Open Herdr's layout picker and select **herdr-t3-rich-input** when ready.
+Clone this repository and install or refresh the mod with these commands:
 
-For development, run `python3 install.py --update` to refresh the installed mod from this checkout. Use `--app-home /path/to/test-config` for a separate configuration directory. The [pane header example](examples/t3-pane-header.json) shows the layout integration.
+```sh
+python3 install.py          # first install
+python3 install.py --update # subsequent mod updates
+```
+
+Both commands touch only the mod. They work before T3 is installed and leave layout files, shortcuts and the current layout selection alone.
+
+To use Rich Input with the installed **herdr-t3** layout, run `python3 install.py --attach-t3` once. This backs up the layout and puts Rich Input in its only pane-header slot, at the bottom of each agent pane. T3's former top pane header and its controls give up that slot. All other layout blocks and shortcuts are preserved. If a T3 update replaces the attachment, rerun `--attach-t3`. To restore the top pane header, restore the backup path printed by the command.
+
+Use `--app-home /path/to/test-config` for a separate configuration directory. For a customized layout, the [pane header example](examples/t3-pane-header.json) shows the manual integration.
 
 The shipped Herdr layout uses its only pane header slot for the top status and controls. This initial version supports T3. A standalone integration for the shipped layout needs a way to retain its top controls alongside the composer.
 

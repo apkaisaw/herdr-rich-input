@@ -1,6 +1,6 @@
 # Herdr Rich Input
 
-A single-line agent input sits below every framed agent pane in a copy of Herdr T3. A divider separates it from the terminal. Draft text and attachment chips expand upward over their own terminal.
+A single-line agent input sits below every framed agent pane in Herdr T3 with the mod attached. A divider separates it from the terminal. Draft text and attachment chips expand upward over their own terminal.
 
 ![Herdr Rich Input](preview.png)
 
