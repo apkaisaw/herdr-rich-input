@@ -78,6 +78,7 @@ Herdr's shipped layout uses its only pane header slot for the top status and con
 ## Use
 
 - Enter sends, Shift+Enter inserts a newline. Command+Enter also sends.
+- In a Claude Code composer, **Option+Shift+Enter** opens a child Claude session in a split on the right, on the same machine and in the same folder. Start with an empty draft to open it without a prompt, or type a first prompt before pressing the shortcut. A first prompt must be text only. Herdr uses the machine's Claude Code launcher.
 - In Claude Code panes, an empty editor shows three shortcuts on the right. **/btw** prefills the command and a space. **/resume** and **/compact** send only that command.
 - Type `/` or a command prefix to browse 113 built-in commands and bundled skills from Claude Code 2.1.332. Scroll or use **↑/↓** to browse. **Tab**, **Enter**, or a click fills the selected command while the list is open. Press **Enter** again to send, or **Esc** to close the list.
 - When the draft has text or attachments, click **×** on the right to clear the text. Double-click it to remove attachments too.

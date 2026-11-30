@@ -1,6 +1,6 @@
 import { View, div, image } from "gpui-kit";
 import { ScrollHandle, Textarea, TextareaState } from "gpui-base";
-import { appHome, checking, closeOverlay, exec, hc, notify, openOverlay, panes, pickFiles, props, settings, terminals, theme } from "herdr";
+import { appHome, checking, closeOverlay, exec, focused, hc, knownAgents, notify, openOverlay, panes, pickFiles, props, run, settings, terminals, theme } from "herdr";
 import { pierreAttachmentStyle } from "./pierre-icons.js";
 import { strings } from "./strings.js";
 
@@ -47,6 +47,7 @@ const clipboardHelper = "mods/herdr-rich-input/clipboard-image";
 const composerContext = "HerdrRichInput";
 const completionContext = "HerdrRichInputCompletion";
 const submitAction = "herdr_rich_input_submit";
+const delegateAction = "herdr_rich_input_delegate";
 const completeAction = "herdr_rich_input_complete";
 const nextCompletionAction = "herdr_rich_input_next_completion";
 const previousCompletionAction = "herdr_rich_input_previous_completion";
@@ -55,6 +56,16 @@ const nameOf = (path) => path.split("/").at(-1);
 const validPath = (path) => typeof path === "string" && path.startsWith("/") && !/\p{Cc}/u.test(path);
 const canSend = (target) => ["idle", "done", "working"].includes(target?.status);
 const currentPane = () => panes().find((item) => item.pane === props()?.pane);
+
+async function waitFor(cx, timeout, read) {
+  const deadline = Date.now() + timeout;
+  do {
+    const value = read();
+    if (value) return value;
+    await cx.sleep(100);
+  } while (Date.now() < deadline);
+  return null;
+}
 
 function renderAttachmentLabel(item, t) {
   const { icon, color } = pierreAttachmentStyle(t, item.preview ? "screenshot.png" : item.label);
@@ -124,9 +135,13 @@ export default class PaneChat extends View {
     this.input = TextareaState.new({ placeholder: strings.message, rows: 1 });
     this.input.set_auto_grow(1, 12);
     this.completionScroll = ScrollHandle.new();
-    cx.bind_keys(["enter", "cmd-enter"].map((keystroke) => ({
+    cx.bind_keys([
+      ["enter", submitAction],
+      ["cmd-enter", submitAction],
+      ["alt-shift-enter", delegateAction],
+    ].map(([keystroke, action]) => ({
       keystroke,
-      action: submitAction,
+      action,
       context: `${composerContext} > Input`,
     })));
     cx.bind_keys([
@@ -397,6 +412,81 @@ export default class PaneChat extends View {
     });
   }
 
+  delegate(cx) {
+    const pane = currentPane();
+    const target = recipient(pane);
+    if (checking() || pane?.app !== "claude-code" || !target || target.key !== this.target?.key) return;
+    cx.stop_propagation();
+
+    const { key, address } = target;
+    if (sending.has(key) || adding.has(key)) return;
+    const text = this.input.value();
+    if (!pane.cwd || pane.zoomed || (attachments.get(key)?.length && text.trim())) {
+      const body = pane.zoomed ? strings.delegateZoomed :
+        !pane.cwd ? strings.delegateNoFolder : strings.delegateTextOnly;
+      notify({ title: strings.delegateFailed, body, level: "error" });
+      return;
+    }
+
+    const [machine, parent] = address.includes("/") ? address.split("/") : [null, address];
+    const sourceActive = () => currentTarget()?.key === key && focused()?.pane === pane.pane;
+    sending.set(key, { label: strings.openingDelegate });
+    cx.notify();
+    cx.spawn(async (cx) => {
+      let child;
+      let failure = strings.delegateUnavailable;
+      try {
+        const claude = (await knownAgents({ on: machine })).find((agent) => agent.key === "claude" && agent.installed);
+        if (!claude?.run?.length) throw new Error(failure);
+        failure = strings.delegateSourceChanged;
+        if (!sourceActive()) throw new Error(failure);
+
+        failure = strings.delegateStartFailed;
+        const result = await hc([
+          "run", "--json", "--bg", "--no-notify", "--parent", parent, "--cwd", pane.cwd,
+          ...(machine ? ["--on", machine] : []), "--", ...claude.run,
+        ]);
+        child = result.code === 0 ? JSON.parse(result.stdout).address : null;
+        if (!child || child === address) throw new Error(failure);
+        const registered = await waitFor(cx, 10000, () => terminals().find((item) => item.address === child));
+        if (registered?.state !== "live" || registered.parent !== address) throw new Error(failure);
+
+        failure = strings.delegateSourceChanged;
+        if (!sourceActive()) throw new Error(failure);
+        failure = strings.delegateSplitFailed;
+        run("terminal.keep", { terminal: child, place: "right" });
+        const split = await waitFor(cx, 10000, () => panes().find((item) => item.terminal === child && item.tab === pane.tab));
+        if (!split) throw new Error(failure);
+        if (!text.trim()) return;
+
+        failure = strings.delegateNotReady;
+        const ready = await waitFor(cx, 30000, () => {
+          const worker = panes().find((item) => item.pane === split.pane && item.terminal === child);
+          return !worker || worker.status ? { worker } : null;
+        });
+        if (ready?.worker?.app !== "claude-code" || ready.worker.status !== "idle") throw new Error(failure);
+        sending.set(key, { label: strings.sending });
+        cx.notify();
+        failure = strings.delegateDeliveryFailed;
+        const delivery = await hc(["send", "--json", "--if", "idle", "--", child, text]);
+        if (delivery.code !== 0) throw new Error(failure);
+        if (drafts.get(key) === text) {
+          drafts.delete(key);
+          if (this.target?.key === key && this.input.value() === text) this.input.set_value("");
+        }
+      } catch {
+        notify({
+          title: strings.delegateFailed,
+          body: [failure, child && strings.delegateChild(child), text.trim() && strings.draftKept].filter(Boolean).join(" "),
+          level: "error",
+        });
+      } finally {
+        sending.delete(key);
+        cx.notify();
+      }
+    });
+  }
+
   shortcutPlaceholders(id, target, hasAttachments, t) {
     return div().id(`chat-shortcuts-${id}`).absolute().left(106).right(hasAttachments ? 32 : 5)
       .bottom(4).h(23).overflow_x_scroll().flex().items_center()
@@ -524,6 +614,7 @@ export default class PaneChat extends View {
         cx.stop_propagation();
         this.submit(cx);
       })
+      .on_action(delegateAction, (_event, cx) => this.delegate(cx))
       .on_action(completeAction, (_event, cx) => {
         const selected = this.commandCompletions()[this.completionIndex];
         if (!selected) return;
